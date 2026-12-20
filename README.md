@@ -1,6 +1,6 @@
 # TrialGuard
 
-A classroom experiment in free trial abuse detection. Nova AI accepts a trial request. TrialGuard combines a neural network score with 15 forward-chaining rules and stores the result in SQLite.
+A classroom experiment in free trial abuse detection. Nova AI accepts a trial request. TrialGuard combines a neural network score with 16 forward-chaining rules and stores the result in SQLite.
 
 [Read the illustrated guide](docs/TrialGuard.pdf) · [Signup screenshot](docs/signup.png)
 
@@ -16,10 +16,12 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 python train.py
 python -m unittest -v
+export TRIAL_ADMIN_PASSWORD="$(openssl rand -hex 16)"
+printf "%s\n" "$TRIAL_ADMIN_PASSWORD"
 python app.py
 ```
 
-Open [Nova AI](http://127.0.0.1:3000/) and [TrialGuard](http://127.0.0.1:3000/admin). To restart, activate the environment and run `python app.py`. Training generates model.joblib locally. Only load a model you trust.
+Open [Nova AI](http://127.0.0.1:3000/) and [TrialGuard](http://127.0.0.1:3000/admin). Sign in as `admin` with the password printed in your private terminal. Keep it out of screenshots and Git. To restart, activate the environment and repeat the password and server commands. Training generates model.joblib locally. Only load a model you trust.
 
 ## Reproduce the demo
 
@@ -34,6 +36,14 @@ Use a fresh demo database and one browser profile. Keep Phone verified checked. 
 
 Open View on Jules to approve or reject the pending request. Reset test data deletes all demo rows after confirmation. The test suite runs in a temporary database.
 
+## Security demo
+
+Start with a reset. Submit the same valid email four times with the same browser. The first creates a record and the next three return duplicate responses. Within 60 seconds, submit a different email with a different payment token. Open its trace to see which review rule fired. Look for R16 and the Rapid browser attempts signal. The automated burst test isolates R16 using four invalid submissions followed by a valid one.
+
+* **Sliding window.** SQLite counts signup attempts from the direct client IP over the last 60 seconds, including duplicate and invalid signup objects. Attempt 21 returns HTTP 429 with Retry-After before model inference. Blocked requests do not extend the window. Old timestamps are pruned on the next attempt. Reset clears both tables.
+* **Rule 16.** Five attempts in that window from the same browser ID and IP imply Review. Existing denial rules still take precedence. The browser ID is self-reported and shared networks can affect unrelated people. These thresholds are classroom examples. The network limit is temporary and does not label anyone fraudulent.
+* **Access control.** Public visitors can submit signups. Only the administrator can read the records or change a decision. Test with a fresh private window. The original PDF predates these controls.
+
 ## What the numbers mean
 
 The generator in train.py samples 20,000 synthetic rows with a fixed seed. The [BAF study](https://proceedings.neurips.cc/paper_files/paper/2022/hash/d9696563856bd350e4e7ac5e5812f23c-Abstract-Datasets_and_Benchmarks.html) informed the choice of signals. All distributions are teaching assumptions. No banking records are used. The 94.83% test accuracy in the guide measures the network alone on this generator.
@@ -42,6 +52,6 @@ The browser ID identifies a profile for this origin. A network address can be sh
 
 ## Scope
 
-Keep this demo on localhost. There is no administrator authentication. Anyone with access can read and reset the test records. Use fictional details. The app stores names and emails. Database files, trained models and virtual environments are excluded from Git.
+Keep this demo on localhost. HTTP Basic authentication protects the dashboard, record reads, decisions and reset. Without TRIAL_ADMIN_PASSWORD these are disabled. Browsers may cache credentials, so close the private browser session after the demo. Basic authentication needs HTTPS outside localhost. Use fictional details. The app stores names and emails. Database files, trained models and virtual environments are excluded from Git.
 
 The signup and dashboard scripts are in static/. Chart.js 4.4.7 is bundled under its [MIT license](static/Chart-LICENSE.md).
