@@ -1,0 +1,62 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TrialGuard · Security checks</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#162844;background:#f3f6fa;font:16px/1.5 system-ui,sans-serif}
+header{background:#10213b;color:white}nav,main{width:min(94%,980px);margin:auto}
+nav,.line,.node,footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
+nav{height:68px;font-size:20px;font-weight:bold}a{color:inherit;font:500 14px system-ui;text-decoration:none}
+svg{vertical-align:middle;margin-right:9px}main{padding:42px 0}h1,h2,p{margin:0}h1{font-size:clamp(31px,5vw,46px);letter-spacing:-1.6px}p,footer,small{color:#506581}
+section{background:white;border:1px solid #dae2ee;border-radius:16px;padding:26px;margin:18px 0;box-shadow:0 4px 12px #16284405}
+button{cursor:pointer;font:600 14px system-ui;background:#2059c6;border:none;color:white;padding:12px 18px;border-radius:9px}
+button:hover{background:#17439b}button:disabled{opacity:.6}h2{font-size:21px;letter-spacing:-.5px}
+small{font:bold 12px monospace;letter-spacing:1px;color:#2857b1}section p{margin:12px 0;font-size:15px}
+figure{display:flex;align-items:center;margin:20px 0;gap:12px}figure div{flex:1;text-align:center;font-weight:650;background:#edf3ff;padding:15px;border-radius:10px}
+figure span{font-size:13px;color:#506581}output{display:block;margin-top:14px;font-size:14px}b{color:#067355}strong{color:#af3927}
+code{font-size:13px;color:#244899;overflow-wrap:anywhere;min-width:0}article{padding:12px;background:#f5f8fc;border-radius:9px;margin:6px 0}
+footer{font-size:13px}.line{flex-wrap:wrap}.node{border-bottom:1px solid #dee6ee;padding:10px 0;flex-wrap:wrap}
+@media(max-width:620px){main{padding:24px 0}section{padding:18px}figure{flex-direction:column;gap:5px}figure div,button{width:100%}figure div{padding:8px}nav{font-size:17px}h2{font-size:20px}}
+</style>
+<header><nav><div><svg width="25" height="30" viewBox="0 0 26 30"><path fill="#61e5cb" d="M13 1 25 5v9Q24 24 13 29 2 24 1 14V5Z"/><path d="m7 14 4 4 8-9" stroke="#10213b" stroke-width="3" fill="none"/></svg>TrialGuard</div><a href="/">Nova AI signup ↗</a></nav></header>
+<main><small>TRIALGUARD / CLASSROOM DEMO</small>
+<div class="line"><h1>Security checks</h1><button id="all">Run all three →</button></div>
+<p>Each check uses fresh fictional signups. Your dashboard records stay untouched.</p>
+<section><div class="line"><div><small>01 / BREADTH-FIRST SEARCH</small><h2>Find a hidden account link</h2></div><button data-case="links">Trace accounts</button></div>
+<p>Hassan and Ali share neither a browser nor a payment token. Can TrialGuard connect them through Ahmed?</p>
+<figure><div>Hassan</div><span>Payment 2</span><div>Ahmed</div><span>Browser A</span><div>Ali</div></figure>
+<output>Expected · Rule 17 sends the indirect match for review.</output></section>
+<section><div class="line"><div><small>02 / SLIDING WINDOW</small><h2>Limit rapid signups</h2></div><button data-case="limit">Run burst</button></div>
+<p>Send six attempts from one test network. Advance the test clock by 60 seconds and retry. The live signup form allows 20 attempts per minute.</p>
+<output>Expected · Five processed, sixth blocked, retry processed.</output></section>
+<section><div class="line"><div><small>03 / HMAC-SHA256</small><h2>Compare browser identifiers</h2></div><button data-case="keys">Compare IDs</button></div>
+<p>Ali and Ahmed use browser A. Hassan uses browser B. Compare the fingerprints generated with the server’s private key.</p>
+<output>Expected · Two identical fingerprints and one different fingerprint.</output></section>
+<footer>Processed means the request reached the decision engine. Trial approval is a separate decision.</footer></main>
+<script>
+const buttons=[...document.querySelectorAll('[data-case]')], all=document.querySelector('#all')
+async function run(btn){
+ const test=btn.dataset.case, out=btn.closest('section').querySelector('output')
+ out.textContent='Checking…'
+ try{
+ const res=await fetch('/demo/'+test,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
+ if(!res.ok)throw Error()
+ const {rows,attempts,passed,retry}=await res.json()
+ let detail=''
+ if(test==='links'){
+ const last=rows.at(-1)
+ detail='<article>'+last.name+last.path.map(x=>' → shared '+x.via+' → '+x.name).join('')+'</article>'+last.trace.join('<br>')+'<br>Decision · '+last.status
+ }else if(test==='limit'){
+ detail='<article>'+attempts.slice(0,5).map((v,i)=>'#'+(i+1)+' · '+v).join(' &nbsp; ')+'</article><strong>#6 · HTTP '+attempts[5]+' · Retry after '+retry+'s</strong><br>At +60s · HTTP '+attempts[6]+' · Window reopened'
+ }else{
+ detail=rows.map(r=>'<div class="node">'+r.name+'<code>'+r.browser+'</code></div>').join('')
+ }
+ out.innerHTML=(passed?'<b>✓ Passed</b>':'<strong>Check failed</strong>')+ '<br>'+detail
+ }catch{out.textContent='Could not run the check. Please retry.'}
+}
+async function start(list){
+ for(const b of [...buttons,all]) b.disabled=true
+ for(const b of list) await run(b)
+ for(const b of [...buttons,all]) b.disabled=false
+}
+buttons.forEach(btn=>btn.onclick=()=>start([btn]))
+all.onclick=()=>start(buttons)
+</script></html>

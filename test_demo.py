@@ -86,3 +86,35 @@ class Demo(unittest.TestCase):
             clock.return_value = 1060
             self.assertEqual(self.signup("jules", 2).status_code, 200)
             self.assertNotIn("Rapid browser attempts", self.rows()[0]["signals"])
+
+    def test_demo_isolated(self):
+        self.signup("avery")
+        for case in ("links", "keys", "limit"):
+            result = app.test_client().post("/demo/"+case, json={}).get_json()
+            self.assertTrue(result["passed"], case)
+        self.assertEqual(len(self.rows()), 1)
+
+    def test_indirect_review(self):
+        self.signup("ali")
+        self.signup("ahmed", 2)
+        self.post(name="Hassan", browser="other", payment=2, phone=True,
+                  email="hassan@example.com")
+        row = self.rows()[0]
+        self.assertEqual(row["status"], "Pending")
+        self.assertEqual([x["via"] for x in row["path"]], ["payment", "browser"])
+        self.assertEqual(self.rows()[1]["path"], [])
+        self.post(name="Separate", browser="fresh", payment=4, phone=True,
+                  email="unrelated@example.com")
+        self.assertEqual(self.rows()[0]["path"], [])
+
+    def test_hmac(self):
+        import app as server
+        import hmac
+        from unittest.mock import patch
+        value = server.digest("profile", "browser")
+        self.assertEqual(value, hmac.digest(server.KEY, b"browser\0profile", "sha256").hex())
+        self.assertNotEqual(value, server.digest("profile", "network"))
+        with patch.object(server, "KEY", b"a"*32):
+            self.assertNotEqual(value, server.digest("profile", "browser"))
+        self.signup("avery")
+        self.assertEqual(self.rows()[0]["browser"], value)

@@ -47,10 +47,11 @@ historyRows.onclick = e => {
     details.innerHTML = `<h2>${esc(r.name)}</h2><p>${esc(r.email)} · ${r.kind}</p><b class="${r.risk}">${r.score}% ANN · ${r.risk} risk</b>
  <h3>Trial status · ${r.status}</h3><p>${r.why} ${r.risk==='Medium'&&r.status!=='Pending'?'Administrator decision: '+r.status+'.':''}</p>
  ${r.status==='Pending'?`<button class="Approved" onclick="post('Approved',${r.id})">Approve trial</button> <button class="Rejected" onclick="post('Rejected',${r.id})">Reject trial</button>`:''}
+ <h3>Account links · BFS</h3><p>${esc(r.name)} ${r.path?.length ? r.path.map(x => " → shared " + esc(x.via) + " → " + esc(x.name)).join("") : " · No indirect match recorded"}</p>
  <h3>Detected signals</h3><p>${r.signals.join(' · ')}</p>
  <h3>Forward chaining</h3><ol>${r.trace.map(t=>'<li>'+esc(t)+'</li>').join('')}</ol>
- <h3>Signup data</h3><p>Browser hash · ${r.browser}
-Network hash · ${r.network}
+ <h3>Signup data</h3><p>Browser HMAC · ${r.browser}
+Network HMAC · ${r.network}
 Simulated token · ${r.payment}
 Phone verified · ${r.phone?'Yes':'No'}
 Prior browser signups in 24 hours · ${r.recent}
